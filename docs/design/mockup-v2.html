@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI SDLC Cockpit: design draft v2</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#0B0E14}
+a{color:#8EC5FF}a:hover{color:#B8D9FF}
+@keyframes viewIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes rowIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+@keyframes cardIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes popIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes led{0%,100%{opacity:1;box-shadow:0 0 7px 1px rgba(245,181,68,.85)}50%{opacity:.3;box-shadow:none}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes glowA{0%,100%{box-shadow:inset 0 0 0 0 rgba(245,181,68,0)}50%{box-shadow:inset 0 0 14px 1px rgba(245,181,68,.25)}}
+@keyframes glowV{0%,100%{box-shadow:inset 0 0 0 0 rgba(181,156,255,0)}50%{box-shadow:inset 0 0 14px 1px rgba(181,156,255,.28)}}
+.viewIn{animation:viewIn .38s cubic-bezier(.2,.8,.2,1) both}
+.rowIn{animation:rowIn .32s cubic-bezier(.2,.8,.2,1) both}
+.cardIn{animation:cardIn .32s ease-out both}
+.fadeIn{animation:fadeIn .4s ease-out both}
+.popIn{animation:popIn .18s ease-out both}
+.ledBusy{animation:led .6s ease-in-out infinite}
+.pulse{animation:pulse 1.1s ease-in-out infinite}
+.glowA{animation:glowA 1.8s ease-in-out infinite}
+.glowV{animation:glowV 1.2s ease-in-out infinite}
+.morph{transition:left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1),background .25s,border-color .25s}
+.dim{transition:opacity .3s,filter .3s}
+.btn:hover{background:#1A2030!important;border-color:#3A4558!important}
+.lnk:hover{color:#B8D9FF!important;text-decoration:underline}
+.trow:hover{background:#121722!important}
+.chip:hover{border-color:#3A4558!important}
+.node:hover{border-color:#64707F!important}
+.tgrid{display:grid;grid-template-columns:max-content minmax(180px,1fr) minmax(260px,1.9fr) minmax(180px,1.1fr) max-content max-content}
+.tgrid sc-for,.tgrid sc-if{display:contents}
+.thead,.trowc{display:contents}
+.thead>*{padding:10px 14px;background:#0C1017;border-bottom:1px solid #1E2430;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#64707F;letter-spacing:.08em;white-space:nowrap}
+.trowc>*{padding:14px!important;border-bottom:1px solid #171C26!important;animation:rowIn .32s cubic-bezier(.2,.8,.2,1) both;transition:background .15s}
+.trowc:hover>*{background:#121722!important}
+.node:focus-visible,.btn:focus-visible,.chip:focus-visible{outline:2px solid #8EC5FF;outline-offset:2px}
+</style>
+</head>
+<body>
+<template id="tpl">
+<div style="position: relative; min-height: 1200px; background: #0B0E14; color: #E6EAF0; font-family: Inter, system-ui, sans-serif; font-size: 13.5px; overflow: hidden">
+
+<header style="position: relative; z-index: 15; border-bottom: 1px solid #1E2430; background: #0E121A">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 24px">
+<span style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; margin-right: 8px"><span style="font-size: 20px">🛰️</span>AI SDLC Cockpit</span>
+<div style="position: relative">
+<button class="btn" onClick="{{toggleProject}}" aria-label="Choose project" style="display: inline-flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #232A36; background: #11151D; color: #E6EAF0; font: inherit; cursor: pointer">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #64707F; letter-spacing: .08em">PROJECT</span>
+<span style="font-weight: 500">{{project.name}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 1px 6px; border-radius: 4px; background: {{project.srcBg}}; color: {{project.srcColor}}">{{project.src}}</span>
+<span style="color: #64707F">▾</span>
+</button>
+<sc-if value="{{menuProject}}" hint-placeholder-val="{{ false }}">
+<div class="popIn" role="menu" style="position: absolute; top: 42px; left: 0; width: 320px; background: #11151D; border: 1px solid #2E3746; border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,.55); padding: 6px; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{projects}}" as="p" hint-placeholder-count="3">
+<button class="btn" role="menuitem" onClick="{{p.pick}}" style="display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px; border-radius: 6px; border: 1px solid transparent; background: {{p.bg}}; color: #E6EAF0; font: inherit; text-align: left; cursor: pointer">
+<span style="width: 12px; color: #8EC5FF">{{p.mark}}</span><span style="flex: 1">{{p.name}}</span>
+<sc-if value="{{p.isDefault}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; color: #64707F">default</span></sc-if>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 1px 6px; border-radius: 4px; background: {{p.srcBg}}; color: {{p.srcColor}}">{{p.src}}</span>
+</button>
+</sc-for>
+<button class="btn" onClick="{{openProjects}}" style="margin-top: 4px; display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 0 10px; border-radius: 6px; border: 1px solid #232A36; background: #0E121A; color: #B8D9FF; font: inherit; font-size: 13px; cursor: pointer">Manage projects<span>→</span></button>
+</div>
+</sc-if>
+</div>
+<div style="position: relative">
+<button class="btn" onClick="{{toggleAi}}" aria-label="AI tool" style="display: inline-flex; align-items: center; gap: 9px; min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #2A2448; background: #120F22; color: #C3CAD5; font: inherit; font-size: 12.5px; cursor: pointer">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #8C7FC8; letter-spacing: .08em">AI</span>
+<span class="{{agentPulseCls}}" style="width: 7px; height: 7px; border-radius: 50%; background: {{agentPulseDot}}; box-shadow: 0 0 6px rgba(74,222,128,.6)"></span>
+<span>Claude Code</span>
+<span style="color: #64707F">▾</span>
+</button>
+<sc-if value="{{menuAi}}" hint-placeholder-val="{{ false }}">
+<div class="popIn" role="menu" style="position: absolute; top: 42px; left: 0; width: 300px; background: #11151D; border: 1px solid #2E3746; border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,.55); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; font-size: 13px">
+<div style="display: grid; grid-template-columns: 80px 1fr; gap: 8px">
+<span style="color: #64707F">status</span><span style="display: inline-flex; align-items: center; gap: 8px; color: #8BE9B0"><span style="width: 7px; height: 7px; border-radius: 50%; background: #4ADE80"></span>connected</span>
+<span style="color: #64707F">version</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px">2.1.4</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid #1E2430">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #64707F; letter-spacing: .08em">TOOLS CLAUDE CODE CAN USE</span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{aiTools}}" as="at" hint-placeholder-count="5"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 2px 8px; border-radius: 4px; background: #1E2430; color: #C3CAD5">{{at.name}}</span></sc-for>
+</div>
+<span style="font-size: 11.5px; color: #64707F; line-height: 1.45">From its MCP servers. The agent reads them and adds your actions to the app.</span>
+</div>
+</div>
+</sc-if>
+</div>
+<span style="margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: {{agentNoteColor}}"><span class="{{agentPulseCls}}" style="width: 6px; height: 6px; border-radius: 50%; background: {{agentPulseDot}}"></span>{{agentNote}}</span>
+</div>
+</header>
+
+<nav style="display: flex; align-items: flex-end; gap: 4px; padding: 10px 24px 0; border-bottom: 1px solid #2E4E78; background: #0D1118">
+<sc-for list="{{tabs}}" as="tb" hint-placeholder-count="3">
+<button onClick="{{tb.pick}}" title="{{tb.hint}}" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 24px 0 16px; border: none; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); background: {{tb.bg}}; color: {{tb.color}}; font: inherit; font-weight: 500; cursor: {{tb.cursor}}">{{tb.name}}<sc-if value="{{tb.soon}}" hint-placeholder-val="{{ false }}"><span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #4A5568">soon</span></sc-if></button>
+</sc-for>
+</nav>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 52px; box-sizing: border-box; padding: 10px 24px; border-bottom: 1px solid #1E2430; background: #0C1017">
+<sc-for list="{{subGroups}}" as="fg" hint-placeholder-count="2">
+<span style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-right: 20px">
+<sc-if value="{{fg.isBack}}" hint-placeholder-val="{{ false }}"><button class="chip" onClick="{{fg.back}}" style="display: inline-flex; align-items: center; min-height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid #232A36; background: transparent; color: #98A2B3; font: inherit; font-size: 12px; cursor: pointer">{{fg.label}}</button></sc-if>
+<sc-if value="{{fg.isText}}" hint-placeholder-val="{{ true }}"><span style="display: inline-flex; align-items: center; min-height: 30px; font-size: 12px; color: #98A2B3">{{fg.label}}</span></sc-if>
+<span style="width: 1px; height: 20px; background: #2E3746"></span>
+<sc-for list="{{fg.items}}" as="fi" hint-placeholder-count="4">
+<button class="chip" onClick="{{fi.pick}}" style="display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid {{fi.border}}; background: {{fi.bg}}; color: {{fi.color}}; font-family: {{fi.font}}; font-size: 12px; cursor: pointer">{{fi.name}}<sc-if value="{{fi.hasCount}}" hint-placeholder-val="{{ false }}"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #64707F">{{fi.count}}</span></sc-if></button>
+</sc-for>
+</span>
+</sc-for>
+</div>
+
+<sc-if value="{{isList}}" hint-placeholder-val="{{ true }}">
+<div class="viewIn" style="padding: 20px 24px 28px">
+<div class="tgrid dim" style="opacity: {{dimOp}}; pointer-events: {{dimPe}}; filter: {{dimFilter}}; cursor: {{dimCursor}}; border: 1px solid #1E2430; border-radius: 12px; background: #0E121A; overflow: hidden">
+<div class="thead">
+<span>STATUS</span><span>TICKET</span>
+<span>NOW</span><span>BLOCKERS</span>
+<span>NEEDS ME</span>
+<span title="The agent works on the ticket without you in the loop" style="text-align: center">GOD MODE <span style="color: #4A5568">· soon</span></span>
+</div>
+<sc-if value="{{hasRows}}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+<div class="trowc">
+<span><span style="display: inline-block; padding: 3px 8px; border-radius: 5px; background: #14233A; color: #B8D9FF; font-size: 12px">{{r.status}}</span></span>
+<span style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+<span style="display: flex; align-items: center; gap: 8px">
+<button class="lnk" onClick="{{r.openJira}}" title="Open in Jira" style="padding: 0; border: none; background: transparent; color: #8EC5FF; font-family: 'JetBrains Mono', monospace; font-size: 12px; cursor: pointer">{{r.key}} ↗</button>
+</span>
+<button class="lnk" onClick="{{r.open}}" style="padding: 0; border: none; background: transparent; color: #E6EAF0; font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.title}}</button>
+</span>
+<button onClick="{{r.open}}" style="padding: 0; border: none; background: transparent; color: #C3CAD5; font: inherit; font-size: 13px; line-height: 1.5; text-align: left; cursor: pointer">{{r.now}}</button>
+<span style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; line-height: 1.45">
+<sc-if value="{{r.hasBlockers}}" hint-placeholder-val="{{ true }}"><sc-for list="{{r.blockers}}" as="b" hint-placeholder-count="1"><span style="display: flex; gap: 7px; color: #F8DFA8"><span style="color: #F5B544">!</span>{{b.text}}</span></sc-for></sc-if>
+<sc-if value="{{r.noBlockers}}" hint-placeholder-val="{{ false }}"><span style="color: #4A5568">None</span></sc-if>
+</span>
+<span><span style="display: inline-flex; align-items: center; gap: 8px; width: 132px; box-sizing: border-box; padding: 4px 9px; border-radius: 6px; background: {{r.needBg}}; border: 1px solid {{r.needBorder}}; color: {{r.needColor}}; font-size: 12.5px; font-weight: 500"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{r.needColor}}; flex: none"></span><span style="flex: 1">{{r.need}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px">{{r.needCount}}</span></span></span>
+<button onClick="{{r.godMode}}" role="switch" aria-checked="false" aria-label="God mode for {{r.key}}, coming soon" title="Coming soon: the agent works on this ticket without you in the loop" style="display: flex; align-items: center; justify-content: center; gap: 8px; padding: 4px 0; border: none; background: transparent; cursor: not-allowed">
+<span style="position: relative; width: 34px; height: 18px; border-radius: 9px; background: #1A1F2A; border: 1px solid #2A3240; box-sizing: border-box; flex: none"><span style="position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #3A4558"></span></span>
+</button>
+</div>
+</sc-for>
+</sc-if>
+<sc-if value="{{noRows}}" hint-placeholder-val="{{ false }}">
+<div style="grid-column: 1 / -1; padding: 40px 16px; color: #64707F">{{emptyText}}</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isPrList}}" hint-placeholder-val="{{ false }}">
+<div class="viewIn" style="padding: 20px 24px 28px; min-height: 420px"></div>
+</sc-if>
+
+<sc-if value="{{isFocus}}" hint-placeholder-val="{{ false }}">
+<div class="viewIn" style="display: flex; flex-direction: column">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 24px 0">
+<button class="lnk" onClick="{{t.openJira}}" style="padding: 0; border: none; background: transparent; color: #8EC5FF; font-family: 'JetBrains Mono', monospace; font-size: 13px; cursor: pointer">{{t.key}} ↗</button>
+<h1 style="margin: 0; font-size: 18px; font-weight: 600">{{t.title}}</h1>
+</div>
+
+<section aria-label="Ticket actions in the board's columns. Click an action to see it or act on it." style="padding: 14px 24px 0">
+<div style="display: flex; gap: 6px">
+<div aria-hidden="true" style="position: relative; width: 74px; flex: none; height: {{t.gHpx}}">
+<div style="position: absolute; right: 6px; top: 34px; bottom: 4px; border-left: 1px solid #1E2430"></div>
+<sc-for list="{{t.timeline}}" as="tm" hint-placeholder-count="8">
+<span class="morph" style="position: absolute; right: 16px; top: {{tm.top}}; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: {{tm.color}}; white-space: nowrap">{{tm.label}}</span>
+<span class="morph" style="position: absolute; right: 3px; top: {{tm.dotTop}}; width: 7px; height: 7px; border-radius: 50%; box-sizing: border-box; background: {{tm.dot}}; border: {{tm.dotBorder}}"></span>
+</sc-for>
+</div>
+<div class="dim" style="flex: 1; min-width: 0; position: relative; height: {{t.gHpx}}; opacity: {{dimOp}}; pointer-events: {{dimPe}}; filter: {{dimFilter}}; cursor: {{dimCursor}}">
+<sc-for list="{{t.cols}}" as="col" hint-placeholder-count="5">
+<div class="morph" style="position: absolute; left: {{col.left}}; width: {{col.width}}; top: 0; bottom: 0; border-radius: 10px; background: {{col.bg}}; border: 1px solid {{col.border}}; opacity: {{col.op}}"></div>
+<div class="morph" style="position: absolute; left: {{col.textLeft}}; top: 9px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: {{col.color}}">{{col.name}}</div>
+</sc-for>
+<svg viewBox="{{t.viewBox}}" preserveAspectRatio="none" aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 100%; height: {{t.gHpx}}; overflow: visible; pointer-events: none">
+<path d="{{t.dAll}}" fill="none" stroke="#4A5568" stroke-width="1.3" vector-effect="non-scaling-stroke"></path>
+</svg>
+<sc-for list="{{t.heads}}" as="h" hint-placeholder-count="8">
+<span class="morph" style="position: absolute; left: {{h.left}}; top: {{h.top}}; width: 0; height: 0; border-left: {{h.bl}}; border-right: {{h.br}}; border-top: {{h.bt}}; border-bottom: {{h.bb}}; transform: {{h.tf}}; pointer-events: none"></span>
+</sc-for>
+<sc-for list="{{t.cards}}" as="n" hint-placeholder-count="14">
+<button class="node morph cardIn" onClick="{{n.click}}" aria-label="{{n.aria}}" style="animation-delay: {{n.delay}}; position: absolute; left: {{n.left}}; width: {{n.width}}; top: {{n.top}}; height: 26px; box-sizing: border-box; padding: 0 8px; border-radius: 6px; background: {{n.bg}}; border: {{n.border}}; box-shadow: {{n.shadow}}; color: inherit; font: inherit; font-size: 12px; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 7px; overflow: hidden">
+<span class="{{n.cls}}" style="position: absolute; inset: 0; border-radius: 6px; pointer-events: none"></span>
+<span style="flex: none; width: 12px; color: {{n.glyphColor}}; text-align: center; font-size: 11px">{{n.glyph}}</span>
+<span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: {{n.titleColor}}">{{n.title}}</span>
+<span style="flex: none; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; padding: 1px 5px; border-radius: 4px; background: {{n.srcBg}}; color: {{n.srcColor}}">{{n.src}}</span>
+</button>
+</sc-for>
+<sc-if value="{{hasPop}}" hint-placeholder-val="{{ false }}">
+<div class="popIn" role="dialog" aria-label="{{pop.label}}" style="position: absolute; left: {{pop.left}}; right: {{pop.right}}; top: {{pop.top}}; width: 340px; z-index: 20; padding: 14px 16px; border-radius: 12px; background: #141925; border: 1px solid #2E3746; box-shadow: 0 18px 40px rgba(0,0,0,.55); display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 11px">
+<span style="padding: 1px 7px; border-radius: 4px; border: 1px solid {{pop.tagColor}}; color: {{pop.tagColor}}">{{pop.tag}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; padding: 1px 6px; border-radius: 4px; background: {{pop.srcBg}}; color: {{pop.srcColor}}">{{pop.src}}</span>
+<span style="color: #64707F">{{pop.when}}</span>
+<button class="btn" onClick="{{closePop}}" aria-label="Close" style="margin-left: auto; width: 28px; height: 28px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: #98A2B3; cursor: pointer; font: inherit; font-size: 15px">×</button>
+</div>
+<div style="font-size: 15px; font-weight: 600">{{pop.label}}</div>
+<div style="font-size: 13px; color: #BCC4D0; line-height: 1.55">{{pop.detail}}</div>
+<sc-if value="{{pop.hasDraft}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 11px; color: #64707F">{{pop.draftLabel}}</span>
+<p style="margin: 0; padding: 9px 11px; border-radius: 8px; background: #0B0E14; border: 1px solid #232A36; font-size: 13px; line-height: 1.55">{{pop.draft}}</p></div>
+</sc-if>
+<sc-if value="{{pop.hasButtons}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; padding-top: 2px">
+<sc-for list="{{pop.buttons}}" as="pb" hint-placeholder-count="2">
+<button class="btn" onClick="{{pb.run}}" style="display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid {{pb.border}}; background: {{pb.bg}}; color: {{pb.color}}; font: inherit; font-size: 12.5px; font-weight: {{pb.weight}}; cursor: pointer"><span style="font-size: 11px">{{pb.icon}}</span>{{pb.label}}</button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; padding: 18px 24px 24px">
+<section aria-label="Claude Code session" style="flex: 3 1 560px; min-width: 0; border-radius: 12px; background: #090C11; border: 1px solid #1E2430; display: flex; flex-direction: column; overflow: hidden; min-height: 320px">
+<div style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #171C26; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #98A2B3"><span class="{{agentCls}}" style="width: 8px; height: 8px; border-radius: 50%; background: {{agentDot}}"></span>claude code · {{agentState}} · session for {{t.key}}</div>
+<div style="flex: 1; padding: 10px 14px; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; line-height: 1.7; color: #A9B2BF; white-space: pre-wrap; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end">
+<sc-for list="{{t.term}}" as="ln" hint-placeholder-count="6"><div class="fadeIn" style="color: {{ln.color}}">{{ln.text}}</div></sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid #171C26">
+<span style="font-family: 'JetBrains Mono', monospace; color: #B59CFF">&gt;</span>
+<label for="tui" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message Claude Code</label>
+<input id="tui" value="{{input}}" onChange="{{onInput}}" onKeyDown="{{onKey}}" placeholder="Ask the agent about this ticket" style="flex: 1; min-height: 30px; border: none; background: transparent; color: #E6EAF0; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; outline: none">
+</div>
+</section>
+<aside class="dim" aria-label="Ticket brief" style="flex: 2 1 380px; min-width: 300px; border-radius: 12px; background: #11151D; border: 1px solid #1E2430; padding: 16px 18px; display: flex; flex-direction: column; gap: 16px; opacity: {{dimOp}}; filter: {{dimFilter}}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #64707F; letter-spacing: .08em">NOW</span>
+<p style="margin: 0; font-size: 14px; line-height: 1.55">{{t.brief.now}}</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #64707F; letter-spacing: .08em">DECISIONS</span>
+<sc-for list="{{t.brief.decisions}}" as="dc" hint-placeholder-count="2"><span style="display: flex; gap: 8px; font-size: 13px; color: #C3CAD5; line-height: 1.5"><span style="color: #4ADE80">✓</span>{{dc.text}}</span></sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #64707F; letter-spacing: .08em">BLOCKERS</span>
+<sc-if value="{{t.hasBlockers}}" hint-placeholder-val="{{ true }}"><sc-for list="{{t.brief.blockers}}" as="bl" hint-placeholder-count="1"><span style="display: flex; gap: 8px; font-size: 13px; color: #F8DFA8; line-height: 1.5"><span style="color: #F5B544">!</span>{{bl.text}}</span></sc-for></sc-if>
+<sc-if value="{{t.noBlockers}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #64707F">None.</span></sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #64707F; letter-spacing: .08em">LINKS</span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{t.brief.links}}" as="lk" hint-placeholder-count="4"><button class="btn" onClick="{{lk.open}}" style="min-height: 28px; padding: 0 9px; border-radius: 6px; border: 1px solid #232A36; background: #0E121A; color: #8EC5FF; font-family: 'JetBrains Mono', monospace; font-size: 11px; cursor: pointer">{{lk.t}} ↗</button></sc-for></div>
+</div>
+</aside>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{hasProj}}" hint-placeholder-val="{{ false }}">
+<div class="fadeIn" style="position: absolute; inset: 0; z-index: 40; background: rgba(5,7,10,.72); display: flex; justify-content: center; align-items: flex-start; padding-top: 70px">
+<div class="popIn" role="dialog" aria-label="Manage projects" style="width: 720px; max-width: calc(100% - 48px); background: #11151D; border: 1px solid #2E3746; border-radius: 14px; box-shadow: 0 30px 80px rgba(0,0,0,.6); display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 12px; padding: 16px 22px; border-bottom: 1px solid #1E2430">
+<span style="font-size: 16px; font-weight: 600">Manage projects</span>
+<button class="btn" onClick="{{closeProjects}}" aria-label="Close" style="margin-left: auto; width: 32px; height: 32px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: #98A2B3; font: inherit; font-size: 16px; cursor: pointer">×</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 20px; padding: 18px 22px 22px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #64707F; letter-spacing: .08em">YOUR PROJECTS</span>
+<div style="border: 1px solid #1E2430; border-radius: 10px; overflow: hidden">
+<sc-for list="{{projRows}}" as="pr" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #171C26; background: #0E121A">
+<span style="width: 30px; height: 30px; border-radius: 7px; display: flex; align-items: center; justify-content: center; background: {{pr.srcBg}}; color: {{pr.srcColor}}; font-family: 'JetBrains Mono', monospace; font-size: 11px; flex: none">{{pr.mono}}</span>
+<span style="display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0"><span style="font-weight: 500">{{pr.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #64707F">{{pr.trackerName}} · {{pr.url}}</span></span>
+<sc-if value="{{pr.isDefault}}" hint-placeholder-val="{{ false }}"><span style="padding: 3px 9px; border-radius: 5px; background: #0F2A1E; color: #8BE9B0; font-size: 12px">Default</span></sc-if>
+<sc-if value="{{pr.notDefault}}" hint-placeholder-val="{{ true }}"><button class="btn" onClick="{{pr.makeDefault}}" style="min-height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid #232A36; background: transparent; color: #98A2B3; font: inherit; font-size: 12px; cursor: pointer">Set as default</button></sc-if>
+<button class="btn" onClick="{{pr.open}}" style="min-height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid #2E3746; background: #161B25; color: #E6EAF0; font: inherit; font-size: 12px; cursor: pointer">Open</button>
+<button class="btn" onClick="{{pr.remove}}" aria-label="Delete project" style="min-height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid #3A2226; background: transparent; color: #F59A9A; font: inherit; font-size: 12px; cursor: pointer">Delete</button>
+</div>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #64707F; letter-spacing: .08em">ADD A PROJECT</span>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{trackers}}" as="tk" hint-placeholder-count="4">
+<button class="chip" onClick="{{tk.pick}}" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; border: 1px solid {{tk.border}}; background: {{tk.bg}}; color: #E6EAF0; font: inherit; text-align: left; cursor: pointer">
+<span style="width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; background: #1E2430; color: {{tk.monoColor}}; font-family: 'JetBrains Mono', monospace; font-size: 11px; flex: none">{{tk.mono}}</span>
+<span style="font-size: 13px; font-weight: 500; color: {{tk.color}}">{{tk.name}}</span>
+</button>
+</sc-for>
+</div>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #98A2B3">{{newProj.urlLabel}}
+<input value="{{newProj.url}}" onChange="{{newProj.onUrl}}" placeholder="{{newProj.urlHint}}" style="min-height: 36px; padding: 0 10px; border-radius: 6px; border: 1px solid #232A36; background: #0B0E14; color: #E6EAF0; font-family: 'JetBrains Mono', monospace; font-size: 12px; box-sizing: border-box"></label>
+<sc-if value="{{newProj.hasError}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12.5px; color: #F87171">{{newProj.error}}</span></sc-if>
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="flex: 1; font-size: 12px; color: #64707F; line-height: 1.45">The project name comes from {{newProj.trackerName}}. Claude Code reads the board through its own {{newProj.trackerName}} tool.</span>
+<button class="btn" onClick="{{newProj.add}}" style="min-height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid #2E4E78; background: #8EC5FF; color: #0B0E14; font: inherit; font-weight: 600; cursor: pointer">Add project</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
+<div class="popIn" role="status" style="position: absolute; right: 24px; bottom: 24px; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-radius: 10px; background: #141925; border: 1px solid #2E3746; box-shadow: 0 12px 30px rgba(0,0,0,.5); font-size: 13px"><span style="color: #4ADE80">✓</span>{{toast}}</div>
+</sc-if>
+</div>
+</template>
+<div id="app"></div>
+<script>
+(function () {
+  const SVG = 'http://www.w3.org/2000/svg';
+  const tpl = document.getElementById('tpl').content;
+  const root = document.getElementById('app');
+  let comp = null;
+  let pending = false;
+
+  function schedule() {
+    if (pending) return;
+    pending = true;
+    Promise.resolve().then(() => { pending = false; render(); });
+  }
+
+  window.DCLogic = class {
+    constructor(props) { this.props = props || {}; this.state = {}; }
+    setState(p) {
+      const next = typeof p === 'function' ? p(this.state) : p;
+      if (next) this.state = Object.assign({}, this.state, next);
+      if (comp) schedule();
+    }
+    forceUpdate() { schedule(); }
+  };
+
+  function lookup(expr, scopes) {
+    const e = expr.trim();
+    if (e === 'true') return true;
+    if (e === 'false') return false;
+    if (e === 'null') return null;
+    if (/^-?\d+(\.\d+)?$/.test(e)) return Number(e);
+    if (/^(['"]).*\1$/.test(e)) return e.slice(1, -1);
+    const parts = e.split('.');
+    let v;
+    let found = false;
+    for (const sc of scopes) {
+      if (sc && Object.prototype.hasOwnProperty.call(sc, parts[0])) { v = sc[parts[0]]; found = true; break; }
+    }
+    if (!found) return undefined;
+    for (let i = 1; i < parts.length; i++) v = v == null ? undefined : v[parts[i]];
+    return v;
+  }
+
+  const HOLE = /\{\{([^}]+)\}\}/g;
+  function interp(str, scopes) {
+    const whole = str.match(/^\s*\{\{([^}]+)\}\}\s*$/);
+    if (whole) return lookup(whole[1], scopes);
+    return str.replace(HOLE, (m, ex) => { const v = lookup(ex, scopes); return v == null ? '' : String(v); });
+  }
+
+  function build(node, scopes, parent) {
+    node.childNodes.forEach((child) => {
+      if (child.nodeType === 3) {
+        const v = interp(child.nodeValue, scopes);
+        parent.appendChild(document.createTextNode(v == null ? '' : String(v)));
+        return;
+      }
+      if (child.nodeType !== 1) return;
+      const tag = child.localName;
+      if (tag === 'helmet') return;
+      if (tag === 'sc-for') {
+        const list = interp(child.getAttribute('list') || '', scopes) || [];
+        const as = child.getAttribute('as') || 'item';
+        list.forEach((item, i) => build(child, [{ [as]: item, $index: i }].concat(scopes), parent));
+        return;
+      }
+      if (tag === 'sc-if') {
+        if (interp(child.getAttribute('value') || '', scopes)) build(child, scopes, parent);
+        return;
+      }
+      const el = child.namespaceURI === SVG ? document.createElementNS(SVG, tag) : document.createElement(tag);
+      el._src = child;
+      Array.from(child.attributes).forEach((a) => {
+        const name = a.name;
+        if (name.indexOf('hint-') === 0) return;
+        const v = interp(a.value, scopes);
+        if (name.indexOf('on') === 0 && name.length > 2) {
+          if (typeof v === 'function') (el._h = el._h || {})[name.slice(2).toLowerCase()] = v;
+          return;
+        }
+        if (name === 'value' && (tag === 'input' || tag === 'textarea' || tag === 'select')) { el._value = v == null ? '' : String(v); return; }
+        if (name === 'checked') { el._checked = !!v; return; }
+        if (v === false || v == null) return;
+        el.setAttribute(name, v === true ? '' : String(v));
+      });
+      build(child, scopes, el);
+      parent.appendChild(el);
+    });
+  }
+
+  function applyProps(n) {
+    if (n.nodeType !== 1) return;
+    n.childNodes.forEach(applyProps);
+    if ('_value' in n && n.value !== n._value) n.value = n._value;
+    if ('_checked' in n) n.checked = n._checked;
+  }
+
+  function morph(oldP, newP) {
+    const oc = Array.from(oldP.childNodes);
+    const nc = Array.from(newP.childNodes);
+    nc.forEach((n, i) => {
+      const o = oc[i];
+      if (!o) { oldP.appendChild(n); applyProps(n); return; }
+      if (o.nodeType !== n.nodeType || (o.nodeType === 1 && (o._src !== n._src || o.localName !== n.localName))) {
+        oldP.replaceChild(n, o);
+        applyProps(n);
+        return;
+      }
+      if (o.nodeType === 3) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
+      Array.from(o.attributes).forEach((a) => { if (!n.hasAttribute(a.name)) o.removeAttribute(a.name); });
+      Array.from(n.attributes).forEach((a) => { if (o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value); });
+      o._h = n._h;
+      morph(o, n);
+      if ('_value' in n) { o._value = n._value; if (o.value !== n._value) o.value = n._value; }
+      if ('_checked' in n) o.checked = n._checked;
+    });
+    for (let i = nc.length; i < oc.length; i++) oldP.removeChild(oc[i]);
+  }
+
+  function render() {
+    const vals = comp.renderVals();
+    const holder = document.createElement('div');
+    build(tpl, [vals], holder);
+    morph(root, holder);
+  }
+
+  function dispatch(type, e) {
+    if (type === 'change') {
+      const t = e.target;
+      const isText = (t.localName === 'input' && !/^(checkbox|radio)$/i.test(t.type)) || t.localName === 'textarea';
+      if ((e.type === 'input') !== isText) return;
+      if (t._h && t._h.change) t._h.change(e);
+      return;
+    }
+    let n = e.target;
+    while (n && n !== root.parentNode) {
+      if (n._h && n._h[type]) { n._h[type](e); return; }
+      n = n.parentNode;
+    }
+  }
+
+  root.addEventListener('click', (e) => dispatch('click', e));
+  root.addEventListener('keydown', (e) => dispatch('keydown', e));
+  root.addEventListener('input', (e) => dispatch('change', e));
+  root.addEventListener('change', (e) => dispatch('change', e));
+
+  window.addEventListener('DOMContentLoaded', () => {
+    comp = new Component({});
+    render();
+    if (comp.componentDidMount) comp.componentDidMount();
+  });
+})();
+</script>
+<script>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.timers = [];
+    this.toastSeq = 0;
+    this.state = {
+      view: 'list', tab: 'tickets', cur: 't1', tickets: this.build(), pop: null, toast: '', input: '',
+      menu: null, project: 0, busy: false, scope: [], need: 'all', col: -1, prFilter: 'all',
+      tools: ['jira', 'github', 'confluence', 'kubernetes', 'jenkins'], toolFilter: 'all', add: null,
+      projects: [{ name: 'Deck Builder', src: 'jira', url: 'deckbuilder.atlassian.net/board/42' }, { name: 'Data Platform', src: 'azure', url: 'dev.azure.com/acme/data/boards' }, { name: 'Growth site', src: 'notion', url: 'notion.so/growth-roadmap' }],
+      defaultProject: 0, projOpen: false, newProj: { src: 'jira', url: '', error: '' },
+      agentPulse: false, agentLast: '09:12',
+      lights: { tracker: 'ok', github: 'ok', confluence: 'ok', kubernetes: 'ok', jenkins: 'ok' },
+      synced: { tracker: '09:12', github: '09:12', confluence: '09:12', kubernetes: '09:12', jenkins: '09:12' },
+      lastSync: '09:12'
+    };
+  }
+  componentWillUnmount() { this.timers.forEach(clearTimeout); }
+  componentDidMount() {
+    this.later(6000, () => this.agentReport('t2'));
+    this.later(16000, () => this.agentReport('t1'));
+  }
+  agentReport(tid) {
+    let added = false;
+    if (tid === 't2') added = this.fetchUpdates() > 0;
+    if (tid === 't1') {
+      const a2 = this.state.tickets.t1.nodes.find((d) => d.id === 'a2');
+      if (a2 && a2.kind === 'open' && !(a2.act && a2.act.pinged)) {
+        this.setNode('t1', 'a2', { title: 'Ana started reviewing #523', when: 'just now', detail: 'Ana opened the review on #523 and left no comments yet. Reported by Claude Code from GitHub.' });
+        added = true;
+      }
+    }
+    if (!added) return;
+    this.setState({ agentPulse: true, agentLast: 'just now' });
+    this.showToast('Claude Code added an action to ' + this.state.tickets[tid].key);
+    this.later(2600, () => this.setState({ agentPulse: false }));
+  }
+  later(ms, fn) { this.timers.push(setTimeout(fn, ms)); }
+  build() {
+    const ev = (id, col, title, src, when, prev, detail, o) => ({ id, col, title, src, when, prev, detail, kind: 'event', isNew: !!(o && o.isNew), owner: null, act: null, link: !!(o && o.link) });
+    const op = (id, col, title, src, when, prev, detail, owner, act) => ({ id, col, title, src, when, prev, detail, kind: 'open', isNew: false, owner, act, link: false });
+    const end = (col, prev) => ({ id: 'end', col, title: 'Done', src: 'Jira', when: 'later', prev, detail: 'The ticket moves to Done in Jira once nothing is left, after you confirm.', kind: 'end', owner: null, act: null });
+    const term = (lines) => lines.map((l) => ({ text: l, color: l.charAt(0) === '>' ? '#E6EAF0' : '#8A94A3' }));
+    return {
+      t1: {
+        id: 't1', key: 'DIG1-440', title: 'Export deck as PDF', jiraCol: 3,
+        nodes: [
+          ev('s', 0, 'Assigned to you', 'Jira', 'Mon', [], 'The ticket entered your sprint.'),
+          ev('p1', 1, '#497 opened · api', 'GitHub', 'Tue', ['s'], '#497 in api adds the PDF export endpoint.', { link: true }),
+          ev('w1', 1, '#510 opened · web', 'GitHub', 'Tue', ['s'], '#510 in web adds the export dialog.', { link: true }),
+          ev('p2', 2, '#497 approved by Mihai', 'GitHub', 'Wed', ['p1'], 'Mihai approved #497.', { link: true }),
+          ev('p3', 2, '#497 merged', 'GitHub', 'Wed', ['p2'], '#497 merged into api main.', { link: true }),
+          ev('w2', 2, '#510 changes asked', 'GitHub', 'Wed', ['w1'], 'Ana asked to skip hidden slides.', { link: true }),
+          ev('w3', 2, '#510 fixed by the agent', 'Agent', 'Wed', ['w2'], 'You sent the review to the session. The agent pushed the fix.'),
+          ev('w4', 2, '#510 merged', 'GitHub', 'Wed', ['w3'], '#510 merged into web main.', { link: true }),
+          ev('d1', 3, 'Deployed to dev', 'Jenkins', 'Thu', ['p3', 'w4'], 'deploy-dev #212 deployed api@a1b2c3d and web@77d0e4a.', { link: true }),
+          ev('k1', 3, 'Running in dev', 'Kubernetes', 'Thu', ['d1'], 'Rollout finished in deck-dev, 3 of 3 pods ready.', { link: true }),
+          ev('v1', 3, 'Validated in dev', 'You', 'Thu', ['k1'], 'You checked the export in dev.'),
+          ev('pm', 3, 'PM: page numbers missing', 'Jira', 'today 09:20', ['v1'], 'Ioana: “The exported PDF has no page numbers. Can we add them before the demo?”', { isNew: true, link: true }),
+          op('jm', 3, 'Jira is ahead of the work', 'Jira', 'your move', ['pm'], 'The work went back to code review, but Jira still says E2E testing.', 'you', { run: 'jira', toCol: 2, label: 'Change status', toast: 'Jira moved to Code review', doneLabel: 'Jira moved to Code review' }),
+          ev('f1', 1, '#523 opened · web fix', 'Agent', 'today 09:45', ['pm'], 'You sent the PM comment to the session. The agent added page numbers and opened #523.', { isNew: true, link: true }),
+          ev('f2', 2, '#523 checks passed', 'GitHub', 'today 10:02', ['f1'], 'All checks passed on #523.', { isNew: true, link: true }),
+          op('a2', 2, 'Review from Ana on #523', 'GitHub', 'waiting', ['f2'], 'Ana was asked to review #523 at 10:03.', 'wait', { run: 'ping', label: 'Post a reminder on #523', draft: '@ana could you take a look? It is a small fix for the demo.', toast: 'Comment posted on #523', pendingLabel: 'Ana is reviewing #523', doneLabel: 'Ana approved #523', follow: 't1-approved', delay: 2600 }),
+          op('a1', 3, 'Reply to Ioana', 'Jira', 'your move', ['pm'], 'The agent drafted a reply to the PM comment.', 'you', { run: 'post', label: 'Post to Jira', draft: 'Thanks Ioana, page numbers are fixed in #523. They will be in dev right after review.', toast: 'Reply posted in Jira', doneLabel: 'Replied to Ioana' }),
+          op('m1', 2, 'Merge #523', 'GitHub', 'later', ['a2'], 'Opens once Ana approves #523.', 'later', null),
+          op('g4', 3, 'Fix deployed to dev', 'Jenkins', 'later', ['m1'], 'deploy-dev picks up #523 after the merge.', 'later', null),
+          op('g1', 3, 'PM checks the fix', 'Jira', 'later', ['g4', 'a1'], 'Ioana confirms the PDF in dev.', 'later', null),
+          op('g2', 4, 'Released to prod', 'Jenkins', 'later', ['g1'], 'Ships with Thursday’s release.', 'later', null),
+          end(4, ['g2'])
+        ],
+        term: term(['> The PM says page numbers are missing in the PDF. Fix it in web.', '  Added page numbers to the export template.', '  Opened #523 in web. Checks passed.', '  sdlc.draft(kind: tracker_reply)  drafted a reply to Ioana']),
+        agent: 'idle',
+        brief: {
+          now: 'The PM found missing page numbers after you validated dev. The agent fixed it in #523, which waits for Ana’s review. A reply to Ioana is drafted.',
+          decisions: [{ text: 'Hidden slides are skipped, as in presenter mode.' }, { text: 'Page size follows the deck: 16:9 or 4:3.' }],
+          blockers: [{ text: '#523 needs Ana’s review before the demo.' }],
+          links: [{ t: 'Jira' }, { t: 'api #497' }, { t: 'web #510' }, { t: 'web #523' }, { t: 'dev env' }]
+        }
+      },
+      t2: {
+        id: 't2', key: 'DIG1-461', title: 'Research: offline export options', jiraCol: 1,
+        nodes: [
+          ev('s', 0, 'Assigned to you', 'Jira', 'Tue', [], 'The ticket entered your sprint.'),
+          ev('c1', 1, 'Page drafted by the agent', 'Confluence', 'Tue', ['s'], 'The agent drafted the page from the ticket and two old threads.', { link: true }),
+          ev('k1', 1, 'Spike #540 opened', 'GitHub', 'Tue', ['s'], 'Spike #540 prototypes a service worker cache.', { link: true }),
+          ev('c2', 1, 'You edited the options', 'Confluence', 'Tue', ['c1'], 'You rewrote the options section.', { link: true }),
+          ev('k2', 1, 'Benchmarks run', 'Agent', 'Wed', ['k1'], 'The agent ran the export benchmarks on the spike.'),
+          ev('k3', 1, 'Spike closed, kept as reference', 'GitHub', 'Wed', ['k2'], 'Closed on purpose, not merged.', { link: true }),
+          ev('b1', 1, 'Findings in the page', 'Confluence', 'Wed', ['k3', 'c2'], 'Benchmark results added to the page.', { link: true }),
+          ev('c3', 2, 'Shared for comments', 'Confluence', 'Wed', ['b1'], 'Page shared with the architects.', { link: true }),
+          ev('m', 1, 'PO asks about timing', 'Jira', 'today 10:05', ['b1'], 'Mara: “When do we expect the decision? I would like it in the next planning.”', { isNew: true, link: true }),
+          op('jm', 1, 'Jira is behind the work', 'Jira', 'your move', ['c3'], 'The page is in review, but Jira still says In progress.', 'you', { run: 'jira', toCol: 2, label: 'Change status', toast: 'Jira moved to Code review', doneLabel: 'Jira moved to Code review' }),
+          ev('c4', 2, '3 architect comments', 'Confluence', 'today 09:30', ['c3'], 'Radu and Elena asked about storage limits, updates and Safari support.', { isNew: true, link: true }),
+          op('a2', 2, 'Answer the comments', 'Agent', 'agent’s move', ['c4'], 'The agent can draft an answer under each comment. You publish them.', 'agent', { run: 'session', label: 'Send to session', prompt: 'Answer the 3 architect comments on the Confluence page', result: ['  Read 3 comments on "Offline export options".', '  Drafted an answer under each one. Nothing is published yet.', '  sdlc.draft(kind: page_replies, count: 3)'], doneLabel: 'Answers drafted', follow: 't2-drafted' }),
+          op('g2', 2, 'Page approved', 'Confluence', 'later', ['a2'], 'An architect approves the page.', 'later', null),
+          op('g1', 4, 'Decision in Jira', 'Jira', 'later', ['g2'], 'The decision is written in the ticket.', 'later', null),
+          end(4, ['g1'])
+        ],
+        term: term(['> Summarise the spike benchmarks into the page', '  Added a Results section with 3 runs per option.', '  sdlc.checkpoint(done: "Benchmarks added")']),
+        agent: 'idle',
+        brief: {
+          now: 'The page is shared and the architects left 3 comments. The agent can draft the answers. The PO asked when the decision will come.',
+          decisions: [{ text: 'Service worker cache is the favourite: 3 times smaller, no install.' }, { text: 'The spike stays closed as a reference.' }],
+          blockers: [{ text: 'An architect has to approve the page before the decision.' }],
+          links: [{ t: 'Confluence page' }, { t: 'spike #540' }, { t: 'Jira' }, { t: 'benchmarks' }]
+        }
+      },
+      t3: {
+        id: 't3', key: 'DIG1-470', title: 'BigQuery read access for report-service', jiraCol: 4,
+        nodes: [
+          ev('s', 0, 'Assigned to you', 'Jira', 'Tue', [], 'The ticket entered your sprint.'),
+          ev('r1', 1, 'Data owner approved', 'Jira', 'Tue', ['s'], 'Radu, owner of the analytics dataset, approved read access.', { link: true }),
+          ev('i1', 1, '#88 opened · IAM binding', 'GitHub', 'Wed', ['r1'], 'Adds roles/bigquery.dataViewer on dataset analytics for report-service@prod.', { link: true }),
+          ev('i2', 1, 'terraform plan: 1 to add', 'Jenkins', 'Wed', ['i1'], 'infra-plan #77: 1 to add, 0 to change, 0 to destroy.', { link: true }),
+          ev('i3', 2, 'Review requested', 'GitHub', 'Wed', ['i2'], 'CODEOWNERS asked the platform team for review.', { link: true }),
+          ev('i4', 2, 'Platform approved #88', 'GitHub', 'Thu', ['i3'], 'The platform team approved #88.', { link: true }),
+          ev('i5', 2, '#88 merged', 'GitHub', 'Thu', ['i4'], 'You merged #88 into infra main.', { link: true }),
+          ev('i6', 3, 'terraform apply in prod', 'Jenkins', 'Thu', ['i5'], 'infra-apply #78 added the binding in the prod project.', { link: true }),
+          ev('i7', 3, 'Read access verified', 'Agent', 'Thu', ['i6'], 'The agent ran a test query as report-service@prod: 48,213,977 rows readable.'),
+          ev('i8', 4, 'Moved to Done', 'Jira', 'Thu', ['i7'], 'You confirmed, and the app moved the ticket to Done.', { link: true }),
+          end(4, ['i8'])
+        ],
+        term: term(['> Verify report-service can read analytics.events', '  bq query --impersonate-service-account=report-service@prod "SELECT COUNT(*) FROM analytics.events"', '  1 row: 48213977', '  sdlc.checkpoint(done: "Read access verified")', '  Session ended: the ticket is done. The transcript is kept.']),
+        agent: 'idle',
+        brief: {
+          now: 'Done. report-service reads the analytics dataset in prod, verified with a test query on Thursday.',
+          decisions: [{ text: 'Dataset-level read role only, no project-wide roles.' }, { text: 'Granted through terraform in infra, reviewed by the platform team.' }],
+          blockers: [],
+          links: [{ t: 'infra #88' }, { t: 'Jira' }, { t: 'infra-apply #78' }, { t: 'IAM console' }]
+        }
+      }
+    };
+  }
+  setNode(tid, id, patch) {
+    this.setState((s) => {
+      const t = s.tickets[tid];
+      const nodes = t.nodes.map((d) => (d.id === id ? Object.assign({}, d, patch) : d));
+      return { tickets: Object.assign({}, s.tickets, { [tid]: Object.assign({}, t, { nodes }) }) };
+    });
+  }
+  setTicket(tid, fn) {
+    this.setState((s) => ({ tickets: Object.assign({}, s.tickets, { [tid]: Object.assign({}, s.tickets[tid], fn(s.tickets[tid])) }) }));
+  }
+  setBrief(tid, patch) {
+    this.setTicket(tid, (t) => ({ brief: Object.assign({}, t.brief, patch) }));
+  }
+  say(tid, lines) {
+    this.setTicket(tid, (t) => ({ term: t.term.concat(lines.map((l) => ({ text: l, color: l.charAt(0) === '>' ? '#E6EAF0' : '#8A94A3' }))).slice(-14) }));
+  }
+  showToast(msg) {
+    const n = ++this.toastSeq;
+    this.setState({ toast: msg });
+    this.later(2600, () => { if (this.toastSeq === n) this.setState({ toast: '' }); });
+  }
+  promptFor(t, d) {
+    const COLS = ['To do', 'In progress', 'Code review', 'E2E testing', 'Done'];
+    const a = d.act;
+    if (a.run === 'post') return 'Post this in ' + d.src + ' on ' + t.key + ': "' + a.draft + '"';
+    if (a.run === 'ping') return 'Post this reminder: "' + a.draft + '"';
+    if (a.run === 'merge') return a.label + ' after a live check';
+    if (a.run === 'jira') return 'Move ' + t.key + ' to ' + COLS[a.toCol] + ' in Jira';
+    return a.label;
+  }
+  resultFor(t, d) {
+    const COLS = ['To do', 'In progress', 'Code review', 'E2E testing', 'Done'];
+    const a = d.act;
+    if (a.run === 'post') return [d.src === 'Confluence' ? '  confluence.reply_to_comments(3)  published' : '  jira.add_comment(' + t.key + ')  posted'];
+    if (a.run === 'ping') return ['  github.create_comment  posted'];
+    if (a.run === 'merge') return ['  github.merge_pull_request  squash merged after a live check'];
+    if (a.run === 'jira') return ['  jira.transition_issue(' + t.key + ', "' + COLS[a.toCol] + '")  done'];
+    return ['  Done.'];
+  }
+  exec(tid, d, mode) {
+    const t = this.state.tickets[tid];
+    this.setState({ pop: null });
+    if (mode === 'ask') {
+      this.say(tid, ['> Tell me about "' + d.title + '" on ' + t.key]);
+      this.setTicket(tid, () => ({ agent: 'working' }));
+      this.later(1500, () => {
+        this.say(tid, ['  ' + d.detail, '  It is part of ' + t.key + '. Nothing outward happens without your click.']);
+        this.setTicket(tid, () => ({ agent: 'idle' }));
+      });
+      return;
+    }
+    const a = d.act;
+    this.setTicket(tid, () => ({ agent: 'working' }));
+    this.setNode(tid, d.id, { owner: 'working', title: 'Agent working\u2026', when: 'now' });
+    this.say(tid, ['> ' + (a.prompt || this.promptFor(t, d))]);
+    this.later(a.run === 'session' ? 2400 : 1700, () => {
+      this.say(tid, a.result || this.resultFor(t, d));
+      this.setTicket(tid, () => ({ agent: 'idle' }));
+      if (a.run === 'ping') {
+        this.setNode(tid, d.id, { owner: 'wait', title: a.pendingLabel, when: 'reminded now', act: Object.assign({}, a, { pinged: true }) });
+        this.showToast(a.toast);
+        this.later(a.delay || 2600, () => this.complete(tid, d));
+        return;
+      }
+      if (a.run === 'jira') this.setTicket(tid, () => ({ jiraCol: a.toCol }));
+      if (a.toast) this.showToast(a.toast);
+      this.complete(tid, d);
+    });
+  }
+  complete(tid, d) {
+    this.setNode(tid, d.id, { kind: 'done', title: d.act.doneLabel, when: 'just now', owner: null, act: null, isNew: false, fresh: true, detail: d.act.doneLabel + ', just now.' });
+    if (d.act.follow) this.follow(tid, d.act.follow);
+  }
+  follow(tid, key) {
+    if (key === 't1-approved') {
+      this.showToast('Ana approved #523');
+      this.setBrief('t1', { now: 'Ana approved #523. It is ready to merge, then it deploys to dev for Ioana to check.', blockers: [] });
+      this.setNode('t1', 'm1', { owner: 'you', when: 'your move', detail: 'Ana approved. The app checks #523 live, then squash merges.', act: { run: 'merge', label: 'Merge #523', toast: 'Merged #523 into web', doneLabel: '#523 merged', follow: 't1-merged' } });
+    }
+    if (key === 't1-merged') {
+      this.later(1900, () => {
+        this.showToast('#523 deployed to dev');
+        this.setBrief('t1', { now: 'The page-number fix is in dev. Ioana can check it there.' });
+        this.setNode('t1', 'g4', { kind: 'done', title: 'Fix deployed to dev', when: 'just now', owner: null, fresh: true, detail: 'deploy-dev #213 deployed web@c4e91aa.' });
+        this.setNode('t1', 'g1', { owner: 'wait', when: 'waiting', detail: 'Ioana has not checked the fix in dev yet.', act: { run: 'ping', label: 'Ask Ioana to check dev', draft: '@Ioana the page-number fix is in dev now. Could you check it?', toast: 'Comment posted in Jira', pendingLabel: 'Ioana is checking', doneLabel: 'Ioana accepted the fix', delay: 3000 } });
+      });
+    }
+    if (key === 't2-drafted') {
+      this.setNode('t2', 'a2', { kind: 'open', owner: 'you', title: 'Publish the 3 answers', when: 'your move', fresh: false, detail: 'The agent drafted 3 answers on the page. Nothing is public yet.', act: { run: 'post', label: 'Publish 3 answers', draft: 'Storage: we cap the cache at 200 MB. Updates: the worker refreshes on open. Safari: supported from 16.4, tested in the spike.', toast: '3 answers published on Confluence', doneLabel: 'Answers published', follow: 't2-published' } });
+    }
+    if (key === 't2-published') {
+      this.setBrief('t2', { now: 'The answers are on the page. The architects need to approve it.' });
+      this.setNode('t2', 'g2', { owner: 'wait', when: 'waiting', detail: 'Radu and Elena have the answers now.', act: { run: 'ping', label: 'Ask them to approve', draft: '@Radu @Elena answers are on the page. Can one of you approve it?', toast: 'Comment posted on the page', pendingLabel: 'Architects are reviewing', doneLabel: 'Page approved', follow: 't2-approved', delay: 3000 } });
+    }
+    if (key === 't2-approved') {
+      this.setBrief('t2', { now: 'The page is approved. The decision is drafted for Jira.', blockers: [] });
+      this.setNode('t2', 'g1', { owner: 'you', when: 'your move', detail: 'The page is approved. The agent drafted the decision for Jira.', act: { run: 'post', label: 'Post the decision', draft: 'Decision: offline export uses a service worker cache in web, capped at 200 MB. Details on the Confluence page.', toast: 'Decision posted in Jira', doneLabel: 'Decision recorded' } });
+    }
+    if (key === 't3-approved') {
+      this.showToast('Platform team approved #88');
+      this.setBrief('t3', { now: 'The platform team approved #88. Merging it runs terraform apply in prod.', blockers: [] });
+      this.setNode('t3', 'm1', { owner: 'you', when: 'your move', detail: 'Approved. The app checks #88 live, then squash merges. Merging starts infra-apply.', act: { run: 'merge', label: 'Merge #88', toast: 'Merged #88 into infra', doneLabel: '#88 merged', follow: 't3-merged' } });
+    }
+    if (key === 't3-merged') {
+      this.later(1900, () => {
+        this.showToast('terraform apply finished');
+        this.setBrief('t3', { now: 'The binding is applied in prod. The agent can verify read access with a test query.' });
+        this.setNode('t3', 'g1', { kind: 'done', title: 'terraform apply in prod', when: 'just now', owner: null, fresh: true, detail: 'infra-apply #78 added the binding in the prod project.' });
+        this.setNode('t3', 'g2', { owner: 'agent', when: 'agent’s move', detail: 'The agent can run a test query as the service account.', act: { run: 'session', label: 'Send to session', prompt: 'Verify report-service can read analytics.events', result: ['  bq query --impersonate-service-account=report-service@prod "SELECT COUNT(*) FROM analytics.events"', '  1 row: 48213977', '  sdlc.checkpoint(done: "Read access verified")'], doneLabel: 'Read access verified' } });
+      });
+    }
+  }
+  fetchUpdates() {
+    const t2 = this.state.tickets.t2;
+    if (t2.nodes.some((d) => d.id === 'm2')) return 0;
+    const node = { id: 'm2', col: 1, title: 'PO: decision needed by Friday', src: 'Jira', when: 'just now', prev: ['m'], detail: 'Mara commented in Jira: “Planning is on Monday. Can we have the decision by Friday?”', kind: 'event', isNew: true, owner: null, act: null, link: true };
+    this.setTicket('t2', (t) => {
+      const i = t.nodes.findIndex((d) => d.id === 'm');
+      const nodes = t.nodes.slice(0, i + 1).concat([node], t.nodes.slice(i + 1));
+      return {
+        nodes,
+        brief: Object.assign({}, t.brief, {
+          now: 'The architects left 3 comments on the page and the agent can draft the answers. The PO now needs the decision by Friday for Monday’s planning.',
+          blockers: t.brief.blockers.concat([{ text: 'Deadline: decision by Friday, for planning on Monday.' }])
+        })
+      };
+    });
+    return 1;
+  }
+  refresh() {
+    const s = this.state;
+    if (s.busy) return;
+    const scope = s.view !== 'focus' && s.view !== 'tools' && s.tab === 'prs' ? ['github'] : ['tracker'].concat(s.tools.filter((k) => k !== 'jira'));
+    const dur0 = { tracker: 900, github: 1500, confluence: 1750, kubernetes: 1200, jenkins: 1350 };
+    const dur = {};
+    scope.forEach((k, i) => { dur[k] = dur0[k] || (1100 + i * 170); });
+    const lights = Object.assign({}, s.lights);
+    scope.forEach((k) => { lights[k] = 'busy'; });
+    this.setState({ busy: true, scope, lights, pop: null, menu: null });
+    let max = 0;
+    scope.forEach((k) => {
+      max = Math.max(max, dur[k]);
+      this.later(dur[k], () => this.setState((st) => ({ lights: Object.assign({}, st.lights, { [k]: 'ok' }), synced: Object.assign({}, st.synced, { [k]: 'just now' }) })));
+    });
+    this.later(max + 250, () => {
+      const n = scope.length > 1 ? this.fetchUpdates() : 0;
+      this.setState({ busy: false, lastSync: 'just now' });
+      this.showToast(n ? 'Synced · 1 new action' : 'Synced · nothing new');
+    });
+  }
+  open(tid) { if (!this.state.busy) this.setState({ view: 'focus', tab: 'tickets', cur: tid, pop: null, menu: null }); }
+  back() {
+    const tid = this.state.cur;
+    this.setTicket(tid, (t) => ({ nodes: t.nodes.map((d) => Object.assign({}, d, { isNew: false, fresh: false })) }));
+    this.setState({ view: 'list', tab: 'tickets', pop: null, menu: null });
+  }
+  status(t) {
+    const open = t.nodes.filter((d) => d.kind === 'open');
+    const you = open.filter((d) => d.owner === 'you');
+    const agent = open.filter((d) => d.owner === 'agent' || d.owner === 'working');
+    let group = 'wait';
+    if (!open.length) group = 'done';
+    else if (you.length) group = 'you';
+    else if (agent.length) group = 'agent';
+    return { group, you: you.length, agent: agent.length, wait: open.filter((d) => d.owner === 'wait').length, working: open.some((d) => d.owner === 'working') };
+  }
+  look(d, allDone) {
+    const L = {
+      you: { bg: '#1C170C', border: '1px solid #F5B544', cls: 'glowA', title: '#F8DFA8', glyph: '◉', glyphColor: '#F5B544', tag: 'Your move', tagC: '#F5B544' },
+      agent: { bg: '#161329', border: '1px solid #B59CFF', cls: '', title: '#DCD0FF', glyph: '◆', glyphColor: '#B59CFF', tag: 'Agent’s move', tagC: '#B59CFF' },
+      working: { bg: '#161329', border: '1px solid #B59CFF', cls: 'glowV', title: '#DCD0FF', glyph: '◆', glyphColor: '#B59CFF', tag: 'Agent working', tagC: '#B59CFF' },
+      wait: { bg: '#131821', border: '1px solid #7D8797', cls: '', title: '#E6EAF0', glyph: '…', glyphColor: '#98A2B3', tag: 'Waiting on others', tagC: '#98A2B3' },
+      later: { bg: 'transparent', border: '1px dashed #3A4558', cls: '', title: '#8A94A3', glyph: '○', glyphColor: '#64707F', tag: 'Later', tagC: '#64707F' }
+    };
+    if (d.kind === 'open') return L[d.owner] || L.later;
+    if (d.kind === 'end') return { bg: allDone ? '#0E2218' : 'transparent', border: allDone ? '1px solid #4ADE80' : '1px dashed #3A4558', cls: '', title: allDone ? '#8BE9B0' : '#8A94A3', glyph: allDone ? '✓' : '○', glyphColor: allDone ? '#4ADE80' : '#64707F', tag: 'Done', tagC: '#4ADE80' };
+    const hot = d.isNew || d.fresh;
+    return { bg: '#11151D', border: hot ? '1px solid #F5B544' : '1px solid #232A36', cls: '', title: hot ? '#F4E4C2' : '#BCC4D0', glyph: d.isNew ? '●' : d.kind === 'done' ? '✓' : '·', glyphColor: d.isNew ? '#F5B544' : d.kind === 'done' ? '#4ADE80' : '#64707F', tag: d.isNew ? 'New' : d.kind === 'done' ? 'Done' : 'Action', tagC: d.isNew ? '#F5B544' : '#98A2B3' };
+  }
+  srcColors(src) {
+    return ({ Jira: ['#14233A', '#B8D9FF'], GitHub: ['#1E2430', '#C3CAD5'], Jenkins: ['#2A1A14', '#F0B49A'], Kubernetes: ['#13203A', '#9FBDF2'], Agent: ['#1E1838', '#C9B8FF'], Confluence: ['#2A2112', '#EBCB93'], You: ['#2A2210', '#F5C978'] })[src] || ['#1E2430', '#C3CAD5'];
+  }
+  layout(t) {
+    const COLS = ['TO DO', 'IN PROGRESS', 'CODE REVIEW', 'E2E TESTING', 'DONE'];
+    const W = 200, TOP = 34, PITCH = 36, H = 26;
+    const pos = {};
+    const next = [0, 0, 0, 0, 0];
+    t.nodes.forEach((d) => {
+      let want = 0;
+      (d.prev || []).forEach((p) => { const pp = pos[p]; if (pp) want = Math.max(want, pp.col === d.col ? pp.row + 1 : pp.row); });
+      const row = Math.max(want, next[d.col]);
+      pos[d.id] = { col: d.col, row };
+      next[d.col] = row + 1;
+    });
+    const maxRows = Math.max.apply(null, next);
+    const top = (r) => TOP + r * PITCH;
+    const pt = (id) => { const p = pos[id]; return { c: p.col, r: p.row, l: p.col * W + 10, rgt: p.col * W + 190, cx: p.col * W + 100, y: top(p.row) + H / 2, t: top(p.row), b: top(p.row) + H }; };
+    let dAll = '';
+    const heads = [];
+    const color = '#4A5568';
+    const gH = top(maxRows) + 4;
+    const head = (x, y, dir) => {
+      const c = '5px solid ' + color, tr = '3.5px solid transparent';
+      if (dir === 'r') heads.push({ left: (x / 10) + '%', top: y + 'px', bl: c, br: 'none', bt: tr, bb: tr, tf: 'translate(-100%, -50%)' });
+      if (dir === 'd') heads.push({ left: (x / 10) + '%', top: y + 'px', bl: tr, br: tr, bt: c, bb: 'none', tf: 'translate(-50%, -100%)' });
+    };
+    t.nodes.forEach((d) => {
+      (d.prev || []).forEach((p) => {
+        if (!pos[p]) return;
+        const a = pt(p), b = pt(d.id);
+        if (a.c === b.c) {
+          if (b.r === a.r + 1) { dAll += 'M' + a.cx + ' ' + a.b + ' L' + a.cx + ' ' + (b.t - 1) + ' '; head(a.cx, b.t, 'd'); }
+          else { const lx = a.c * W + 4; dAll += 'M' + a.l + ' ' + a.y + ' L' + lx + ' ' + a.y + ' L' + lx + ' ' + b.y + ' L' + (b.l - 1) + ' ' + b.y + ' '; head(b.l, b.y, 'r'); }
+        } else if (b.c > a.c) {
+          const gx = (a.c + 1) * W;
+          if (a.r === b.r) dAll += 'M' + a.rgt + ' ' + a.y + ' L' + (b.l - 1) + ' ' + b.y + ' ';
+          else dAll += 'M' + a.rgt + ' ' + a.y + ' L' + gx + ' ' + a.y + ' L' + gx + ' ' + b.y + ' L' + (b.l - 1) + ' ' + b.y + ' ';
+          head(b.l, b.y, 'r');
+        } else {
+          const gs = a.c * W;
+          const gy = top(b.r) - (PITCH - H) / 2;
+          dAll += 'M' + a.l + ' ' + a.y + ' L' + gs + ' ' + a.y + ' L' + gs + ' ' + gy + ' L' + b.cx + ' ' + gy + ' L' + b.cx + ' ' + (b.t - 1) + ' ';
+          head(b.cx, b.t, 'd');
+        }
+      });
+    });
+    return { COLS, pos, top, gH, dAll: dAll || 'M0 0', heads };
+  }
+  ledOf(state) {
+    if (state === 'busy') return { bg: '#F5B544', cls: 'ledBusy', glow: '0 0 7px 1px rgba(245,181,68,.85)', state: 'fetching…', stateColor: '#F5C978' };
+    return { bg: '#4ADE80', cls: '', glow: '0 0 6px rgba(74,222,128,.55)', state: 'synced', stateColor: '#8BE9B0' };
+  }
+  chipStyle(on) {
+    return on ? { bg: '#16203A', border: '#2E4E78', color: '#E6EAF0' } : { bg: 'transparent', border: '#232A36', color: '#98A2B3' };
+  }
+  catalog() {
+    return [
+      { id: 'jira', name: 'Jira', kind: 'Tracker', mono: 'JI', provides: 'tickets, statuses, comments, board columns', how: 'source' },
+      { id: 'github', name: 'GitHub', kind: 'Code host', mono: 'GH', provides: 'pull requests, reviews, checks', how: 'key', field: 'Branch name' },
+      { id: 'confluence', name: 'Confluence', kind: 'Docs', mono: 'CF', provides: 'pages, page comments', how: 'explicit' },
+      { id: 'kubernetes', name: 'Kubernetes', kind: 'Runtime', mono: 'K8', provides: 'rollouts, running images, pod health', how: 'chain', from: 'Jenkins · deployed version', match: 'image tag' },
+      { id: 'jenkins', name: 'Jenkins', kind: 'CI/CD', mono: 'JK', provides: 'builds, deploy jobs, versions', how: 'chain', from: 'GitHub · merge commit', match: 'GIT_COMMIT of the build' },
+      { id: 'spinnaker', name: 'Spinnaker', kind: 'Delivery', mono: 'SP', provides: 'pipelines, promotions per environment', how: 'chain', from: 'Jenkins · build version', match: 'artifact version' },
+      { id: 'argocd', name: 'Argo CD', kind: 'Delivery', mono: 'AR', provides: 'sync status per environment', how: 'chain', from: 'GitHub · merge commit', match: 'synced revision' },
+      { id: 'gha', name: 'GitHub Actions', kind: 'CI/CD', mono: 'GA', provides: 'workflow runs, deployments', how: 'chain', from: 'GitHub · merge commit', match: 'head SHA of the run' },
+      { id: 'gitlab', name: 'GitLab', kind: 'Code host', mono: 'GL', provides: 'merge requests, pipelines', how: 'key', field: 'Branch name' },
+      { id: 'bitbucket', name: 'Bitbucket', kind: 'Code host', mono: 'BB', provides: 'pull requests, builds', how: 'key', field: 'Pull request title' },
+      { id: 'notion', name: 'Notion', kind: 'Docs', mono: 'NO', provides: 'pages, comments', how: 'explicit' },
+      { id: 'sentry', name: 'Sentry', kind: 'Errors', mono: 'SE', provides: 'new issues per release', how: 'chain', from: 'Jenkins · build version', match: 'release' },
+      { id: 'datadog', name: 'Datadog', kind: 'Monitoring', mono: 'DD', provides: 'monitors, deploy markers', how: 'chain', from: 'Kubernetes · running image', match: 'version tag' },
+      { id: 'slack', name: 'Slack', kind: 'Chat', mono: 'SL', provides: 'threads about the work', how: 'agent' }
+    ];
+  }
+  howText(c) {
+    if (c.how === 'source') return 'is the ticket source';
+    if (c.how === 'key') return 'ticket key in the ' + (c.field || 'branch name').toLowerCase();
+    if (c.how === 'chain') return 'follows ' + c.from + ' → ' + c.match;
+    if (c.how === 'explicit') return 'links in the ticket, or the key in a page label';
+    return 'the agent suggests links, you confirm';
+  }
+  mappingFor(kind) {
+    const M = {
+      'Code host': [['Opened', 1], ['Review asked, approved', 2], ['Merged', 2]],
+      'CI/CD': [['Build passed or failed', 1], ['Deployed to dev, stage', 3], ['Deployed to prod', 4]],
+      'Delivery': [['Promoted to stage', 3], ['Promoted to prod', 4]],
+      'Runtime': [['Rollout done in dev, stage', 3], ['Rollout done in prod', 4]],
+      'Docs': [['Drafted, edited', 1], ['Shared, commented', 2]],
+      'Errors': [['New issue in a release', 3]],
+      'Monitoring': [['Monitor alert after a deploy', 3]],
+      'Chat': [['Thread about the ticket', 1]],
+      'Tracker': [['Status changed', 0], ['Comment', 1]]
+    };
+    return (M[kind] || [['Event', 1]]).map((m) => ({ event: m[0], col: m[1] }));
+  }
+  openAdd(id) {
+    const cat = this.catalog();
+    const c = cat.find((x) => x.id === id) || cat.find((x) => this.state.tools.indexOf(x.id) < 0);
+    this.setState({
+      menu: null,
+      add: {
+        tool: c.id, url: 'https://' + c.id + '.example.internal', auth: 'token', how: c.how,
+        field: c.field || 'Branch name', pattern: '(?i)\\bDIG1-\\d+\\b', from: c.from || 'GitHub · merge commit', match: c.match || 'version',
+        mapping: this.mappingFor(c.kind), tested: false, note: ''
+      }
+    });
+  }
+  setAdd(patch) { this.setState((s) => ({ add: Object.assign({}, s.add, patch, patch.tested === undefined ? { tested: false } : {}) })); }
+  testLines(a, c) {
+    const ok = '#8BE9B0', dim = '#98A2B3';
+    if (a.how === 'key') return [{ text: 'Searched the ' + a.field.toLowerCase() + ' of recent ' + c.name + ' items for ' + a.pattern, color: dim }, { text: '✓ 2 items match DIG1-440: fix/pdf-page-numbers/DIG1-440, feat/pdf-export/DIG1-440', color: ok }];
+    if (a.how === 'chain') return [{ text: 'DIG1-440 → web #523, linked by its branch name', color: dim }, { text: '→ ' + a.from + ': 1.42.0', color: dim }, { text: '✓ ' + c.name + ' items whose ' + a.match + ' is 1.42.0: 1 found, deploy-stage #31', color: ok }];
+    if (a.how === 'explicit') return [{ text: 'Read the links of DIG1-440 in Jira: 3 found', color: dim }, { text: '✓ 1 of them points to ' + c.name, color: ok }];
+    if (a.how === 'agent') return [{ text: 'The agent compared 20 recent ' + c.name + ' items with DIG1-440', color: dim }, { text: '✓ 2 suggestions. Each one waits for your confirm.', color: ok }];
+    return [{ text: '✓ DIG1-440 found, with 6 status changes and 14 comments', color: ok }];
+  }
+  renderVals() {
+    const s = this.state;
+    const ids = ['t1', 't2', 't3'];
+    const COLS = ['To do', 'In progress', 'Code review', 'E2E testing', 'Done'];
+    const SHORT = ['TO DO', 'IN PROGRESS', 'REVIEW', 'E2E', 'DONE'];
+    const groupColor = { you: '#F5B544', agent: '#B59CFF', wait: '#98A2B3', done: '#4ADE80' };
+    const TRK = { jira: ['Jira', 'JI', '#14233A', '#B8D9FF', 'Board URL', 'yourcompany.atlassian.net/board/12'], azure: ['Azure DevOps', 'AZ', '#13203A', '#9FBDF2', 'Boards URL', 'dev.azure.com/org/project/_boards'], notion: ['Notion', 'NO', '#1E2430', '#E6EAF0', 'Database URL', 'notion.so/workspace/tasks'], trello: ['Trello', 'TR', '#102A33', '#8FD6EA', 'Board URL', 'trello.com/b/abc123/sprint'] };
+    const projects = s.projects;
+    const project = Object.assign({}, projects[s.project], { srcBg: TRK[projects[s.project].src][2], srcColor: TRK[projects[s.project].src][3] });
+    const srcStyle = { jira: ['#14233A', '#B8D9FF'], notion: ['#1E2430', '#E6EAF0'] };
+    const CAT = this.catalog();
+    const toolDefs = s.tools.filter((k) => k !== 'jira').map((k) => [k, CAT.find((c) => c.id === k).name]);
+    const toolLeds = toolDefs.map(([k, name]) => { const st = s.lights[k] || 'ok'; return Object.assign({ name }, this.ledOf(st), st === 'ok' ? { state: 'synced ' + (s.synced[k] || 'just now') } : {}); });
+    const order = { you: 0, agent: 1, wait: 2, done: 3 };
+    const statuses = {};
+    ids.forEach((id) => { statuses[id] = this.status(s.tickets[id]); });
+    const isDeck = s.projects[s.project] && s.projects[s.project].name === 'Deck Builder';
+    const pool = isDeck ? ids : [];
+    const visible = pool.filter((id) => s.col < 0 || s.tickets[id].jiraCol === s.col);
+    const rows = visible.map((id, i) => {
+      const t = s.tickets[id];
+      const st = statuses[id];
+      const news = t.nodes.filter((d) => d.isNew).length;
+      const cells = COLS.map((c, ci) => {
+        const ns = t.nodes.filter((d) => d.col === ci);
+        const jira = t.jiraCol === ci;
+        return {
+          bg: jira ? '#10213A' : 'transparent',
+          border: jira ? '#2E4E78' : ns.length ? '#1E2430' : '#151A22',
+          dots: ns.map((d) => {
+            if (d.kind === 'open') return { size: '9px', bg: 'transparent', border: d.owner === 'later' ? '1px dashed #4A5568' : '2px solid ' + (groupColor[d.owner === 'working' ? 'agent' : d.owner] || '#98A2B3') };
+            if (d.kind === 'end') return { size: '9px', bg: 'transparent', border: '1px dashed #4A5568' };
+            return { size: '7px', bg: d.isNew ? '#F5B544' : '#5A6577', border: 'none' };
+          })
+        };
+      });
+      const need = { you: 'Your move', agent: st.working ? 'Agent working' : 'Agent’s move', wait: 'Waiting', done: 'Done' }[st.group];
+      const needCount = { you: String(st.you), agent: String(st.agent), wait: String(st.wait), done: '✓' }[st.group];
+      const needLook = { you: ['#1C170C', '#5A4318'], agent: ['#161329', '#3A2E66'], wait: ['#131821', '#2E3746'], done: ['#0E2218', '#24533A'] }[st.group];
+      return {
+        sort: order[st.group] * 10 + ids.indexOf(id),
+        key: t.key, title: t.title, status: COLS[t.jiraCol], cells,
+        now: t.brief.now, blockers: t.brief.blockers, hasBlockers: t.brief.blockers.length > 0, noBlockers: t.brief.blockers.length === 0,
+        boardLabel: 'Board of ' + t.key + ', open the ticket',
+        need, needCount, needColor: groupColor[st.group], needBg: needLook[0], needBorder: needLook[1],
+        hasNew: news > 0, news: String(news),
+        open: () => this.open(id),
+        openJira: () => this.showToast('Opens ' + t.key + ' in Jira'),
+        godMode: () => this.showToast('God mode is coming soon: the agent will work on ' + t.key + ' without you in the loop')
+      };
+    }).sort((a, b) => a.sort - b.sort).map((r, k) => Object.assign(r, { delay: (k * 70) + 'ms' }));
+
+    const count = (fn) => String(pool.filter(fn).length);
+    const needItems = [['all', 'All'], ['you', 'Needs you'], ['agent', 'Agent'], ['wait', 'Waiting'], ['done', 'Done']].map(([k, name]) => Object.assign({ name, count: k === 'all' ? String(pool.length) : count((id) => statuses[id].group === k), pick: () => this.setState({ need: k }) }, this.chipStyle(s.need === k)));
+    const colItems = [[-1, 'Any']].concat(COLS.map((c, i) => [i, c])).map(([k, name]) => Object.assign({ name, count: k < 0 ? '' : count((id) => s.tickets[id].jiraCol === k), pick: () => this.setState({ col: k }) }, this.chipStyle(s.col === k)));
+    const prItems = [['all', 'All'], ['review', 'Needs my review'], ['mine', 'Mine'], ['waiting', 'Waiting'], ['merged', 'Merged recently']].map(([k, name]) => Object.assign({ name, count: '', pick: () => this.setState({ prFilter: k }) }, this.chipStyle(s.prFilter === k)));
+    const isFocus = s.view === 'focus';
+    const isTools = s.view === 'tools';
+    const isList = s.view === 'list' && s.tab === 'tickets';
+    const isPrList = s.view === 'list' && s.tab === 'prs';
+    const sans = 'Inter, system-ui, sans-serif', mono = "'JetBrains Mono', monospace";
+    const fix = (items) => items.map((x) => Object.assign({ font: sans, hasCount: x.count !== '' && x.count !== undefined }, x));
+    const toolItems = [['all', 'All', CAT.length], ['connected', 'Connected', s.tools.length], ['available', 'Available', CAT.length - s.tools.length]].map(([k, name, n]) => Object.assign({ name, count: String(n), pick: () => this.setState({ toolFilter: k }) }, this.chipStyle(s.toolFilter === k)));
+    let subGroups = [];
+    if (isList) subGroups = [{ isText: true, isBack: false, label: 'Status', items: fix(colItems) }];
+    if (isPrList) subGroups = [{ isText: true, isBack: false, label: 'Pull requests', items: fix(prItems) }];
+    if (isTools) subGroups = [{ isText: true, isBack: false, label: 'Tools', items: fix(toolItems) }];
+
+    const tid = s.cur;
+    const t = s.tickets[tid];
+    const st = statuses[tid];
+    const allDone = st.group === 'done';
+    const L = this.layout(t);
+    const cols = L.COLS.map((name, ci) => {
+      const used = t.nodes.some((d) => d.col === ci);
+      const jira = t.jiraCol === ci;
+      return {
+        name, left: (ci * 20 + 0.2) + '%', width: '19.6%', textLeft: 'calc(' + (ci * 20) + '% + 12px)',
+        bg: jira ? '#0E1A2D' : '#0D1118', border: jira ? '#2E4E78' : '#171C26', op: used ? '1' : '.55',
+        color: jira ? '#B8D9FF' : used ? '#7D8797' : '#3A4558'
+      };
+    });
+    const cards = t.nodes.map((d, i) => {
+      const p = L.pos[d.id];
+      const l = this.look(d, allDone);
+      const sc = this.srcColors(d.src);
+      const sel = s.pop === d.id;
+      return {
+        left: (p.col * 20 + 1) + '%', width: '18%', top: L.top(p.row) + 'px', delay: (0.04 + i * 0.03).toFixed(2) + 's',
+        title: d.title, src: d.src, srcBg: sc[0], srcColor: sc[1],
+        bg: l.bg, border: l.border, shadow: sel ? '0 0 0 2px rgba(142,197,255,.5)' : 'none', cls: l.cls,
+        titleColor: l.title, glyph: l.glyph, glyphColor: l.glyphColor,
+        aria: d.title + ', ' + l.tag + ', from ' + d.src,
+        click: () => this.setState({ pop: s.pop === d.id ? null : d.id, menu: null })
+      };
+    });
+    let pop = {};
+    const pd = t.nodes.find((d) => d.id === s.pop);
+    if (pd) {
+      const l = this.look(pd, allDone);
+      const sc = this.srcColors(pd.src);
+      const a = pd.act;
+      const actionable = pd.kind === 'open' && a && !a.pinged && pd.owner !== 'working';
+      const own = { you: ['#F5B544', '#F5B544', '#1A1206'], agent: ['#B59CFF', '#B59CFF', '#140F2A'], wait: ['#7D8797', '#232A36', '#E6EAF0'] }[pd.owner] || ['#7D8797', '#232A36', '#E6EAF0'];
+      const p = L.pos[pd.id];
+      pop = {
+        label: pd.title, when: pd.when, detail: pd.detail, tag: l.tag, tagColor: l.tagC, src: pd.src, srcBg: sc[0], srcColor: sc[1],
+        left: p.col < 3 ? (p.col * 20 + 1) + '%' : 'auto',
+        right: p.col < 3 ? 'auto' : (100 - (p.col * 20 + 19)) + '%',
+        top: (L.top(p.row) + 32) + 'px',
+        hasDraft: !!(actionable && a.draft),
+        draftLabel: pd.owner === 'you' ? 'Drafted by the agent. Edit it in the session if needed.' : 'Comment the app will post',
+        draft: a && a.draft ? a.draft : '',
+        hasButtons: true,
+        buttons: [].concat(
+          actionable ? [{ icon: '\u25C6', label: a.label, weight: '600', border: '#B59CFF', bg: '#B59CFF', color: '#140F2A', run: () => this.exec(tid, pd, 'main') }] : [],
+          pd.link ? [{ icon: '\u2197', label: 'Open in ' + pd.src, weight: '500', border: '#232A36', bg: 'transparent', color: '#98A2B3', run: () => this.showToast('Opens in ' + pd.src) }] : [],
+          !actionable && pd.owner !== 'working' ? [{ icon: '\u25C6', label: 'Ask the agent', weight: '500', border: '#3A2E66', bg: '#1A1533', color: '#C9B8FF', run: () => this.exec(tid, pd, 'ask') }] : []
+        ),
+      };
+    }
+    const rowFirst = {};
+    t.nodes.forEach((d) => { const r = L.pos[d.id].row; if (!(r in rowFirst)) rowFirst[r] = d; });
+    const timeline = [];
+    let lastDay = '';
+    Object.keys(rowFirst).map(Number).sort((x, y) => x - y).forEach((r) => {
+      const d = rowFirst[r];
+      const fut = d.kind === 'open' || d.kind === 'end';
+      const today = d.when.indexOf('today') === 0 || d.when === 'just now' || d.when === 'now' || d.when === 'reminded now';
+      const day = fut ? 'next' : today ? 'today' : d.when;
+      const top = L.top(r);
+      if (day !== lastDay) {
+        timeline.push({ label: day, top: (top + 6) + 'px', dotTop: (top + 9) + 'px', color: fut ? '#4A5568' : today ? '#F5C978' : '#98A2B3', dot: fut ? 'transparent' : today ? '#F5B544' : '#4A5568', dotBorder: fut ? '1px dashed #4A5568' : 'none' });
+        lastDay = day;
+      } else if (today && !fut && d.when.indexOf('today ') === 0) {
+        timeline.push({ label: d.when.replace('today ', ''), top: (top + 6) + 'px', dotTop: (top + 10) + 'px', color: '#64707F', dot: 'transparent', dotBorder: 'none' });
+      }
+    });
+    const view = Object.assign({}, t, {
+      timeline,
+      cols, cards, heads: L.heads, dAll: L.dAll,
+      gHpx: L.gH + 'px', viewBox: '0 0 1000 ' + L.gH,
+      hasBlockers: t.brief.blockers.length > 0, noBlockers: t.brief.blockers.length === 0,
+      openJira: () => this.showToast('Opens ' + t.key + ' in Jira'),
+      brief: Object.assign({}, t.brief, { links: t.brief.links.map((lk) => ({ t: lk.t, open: () => this.showToast('Opens ' + lk.t) })) })
+    });
+    const ticketChips = ids.map((id) => Object.assign({ name: s.tickets[id].key, count: '', hasCount: false, font: mono, pick: () => this.setState({ cur: id, pop: null }) }, this.chipStyle(id === tid), id === tid ? { color: '#B8D9FF' } : {}));
+    if (isFocus) subGroups = [{ isText: false, isBack: true, label: '← All tickets', back: () => this.back(), items: ticketChips }];
+    const working = t.agent === 'working';
+    const tabs = [['tickets', 'Tickets', true], ['prs', 'Pull requests', false], ['design', 'System design', false]].map(([k, name, ok]) => {
+      const on = ok && s.tab === k;
+      return {
+        name, soon: !ok, hint: ok ? '' : 'Not available yet', cursor: ok ? 'pointer' : 'not-allowed',
+        bg: on ? '#16203A' : ok ? '#11151D' : '#0E1118', color: on ? '#E6EAF0' : ok ? '#8A94A3' : '#3A4558',
+        pick: () => (ok ? this.setState({ tab: k, view: 'list', pop: null, menu: null }) : this.showToast(name + ' is not available yet'))
+      };
+    });
+    const np = s.newProj;
+    const npT = TRK[np.src];
+    const setNp = (patch) => this.setState((st) => ({ newProj: Object.assign({}, st.newProj, patch, { error: '' }) }));
+    const projRows = projects.map((p, i) => ({
+      name: p.name, url: p.url, trackerName: TRK[p.src][0], mono: TRK[p.src][1], srcBg: TRK[p.src][2], srcColor: TRK[p.src][3],
+      isDefault: i === s.defaultProject, notDefault: i !== s.defaultProject,
+      makeDefault: () => { this.setState({ defaultProject: i }); this.showToast(p.name + ' is the default project'); },
+      open: () => this.setState({ project: i, projOpen: false, view: 'list', tab: 'tickets' }),
+      remove: () => {
+        if (this.state.projects.length === 1) { this.showToast('Keep at least one project'); return; }
+        this.setState((st) => {
+          const fix = (x) => (x === i ? 0 : x > i ? x - 1 : x);
+          return { projects: st.projects.filter((q, j) => j !== i), project: fix(st.project), defaultProject: fix(st.defaultProject) };
+        });
+        this.showToast(p.name + ' removed');
+      }
+    }));
+    const trackers = Object.keys(TRK).map((k) => ({ name: TRK[k][0], mono: TRK[k][1], monoColor: TRK[k][3], pick: () => setNp({ src: k }), border: np.src === k ? '#2E4E78' : '#232A36', bg: np.src === k ? '#12203A' : '#0E121A', color: np.src === k ? '#B8D9FF' : '#E6EAF0' }));
+    const newProj = {
+      url: np.url, trackerName: npT[0], urlLabel: npT[0] + ' ' + npT[4].toLowerCase(), urlHint: npT[5],
+      hasError: !!np.error, error: np.error,
+      onUrl: (e) => setNp({ url: e.target.value }),
+      add: () => {
+        const cur = this.state.newProj;
+        if (!cur.url.trim()) { this.setState({ newProj: Object.assign({}, cur, { error: 'Enter the ' + TRK[cur.src][4].toLowerCase() + '.' }) }); return; }
+        const seg = cur.url.trim().replace(/^https?:\/\//, '').split(/[/?#]/).filter(Boolean);
+        const generic = ['b', 'board', 'boards', '_boards', 'jira', 'software', 'projects', 'project', 'browse', 'secure', 'rapidboard.jspa'];
+        const pi = seg.indexOf('projects');
+        const parts = seg.slice(1).filter((x) => !/^[0-9_]/.test(x) && generic.indexOf(x.toLowerCase()) < 0 && !/^[a-z0-9]{6,}$/.test(x) || /^[A-Z]+$/.test(x));
+        let raw = pi >= 0 && seg[pi + 1] ? seg[pi + 1] : parts.length ? parts[parts.length - 1] : seg[0].split('.')[0];
+        const name = raw.replace(/[-_]+/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
+        this.setState((st) => ({ projects: st.projects.concat([{ name, src: cur.src, url: cur.url.trim() }]), newProj: { src: cur.src, url: '', error: '' } }));
+        this.showToast(name + ' added from ' + TRK[cur.src][0]);
+      }
+    };
+
+    const toolCards = CAT.filter((c) => {
+      const on = s.tools.indexOf(c.id) >= 0;
+      return s.toolFilter === 'all' || (s.toolFilter === 'connected' ? on : !on);
+    }).map((c, k) => {
+      const on = s.tools.indexOf(c.id) >= 0;
+      return {
+        name: c.name, kind: c.kind, mono: c.mono, provides: c.provides, link: this.howText(c), delay: (k * 30) + 'ms',
+        monoBg: on ? '#14233A' : '#161B25', monoColor: on ? '#B8D9FF' : '#7D8797', border: on ? '#253147' : '#1E2430',
+        state: on ? 'Connected' : 'Available', stateBg: on ? '#0F2A1E' : '#161B25', stateColor: on ? '#4ADE80' : '#7D8797',
+        action: on ? 'Configure' : 'Connect', btnBorder: on ? '#2E3746' : '#2E4E78', btnBg: on ? '#161B25' : '#12203A', btnColor: on ? '#E6EAF0' : '#B8D9FF',
+        configure: () => this.openAdd(c.id)
+      };
+    });
+    let add = {};
+    if (s.add) {
+      const a = s.add;
+      const c = CAT.find((x) => x.id === a.tool);
+      const on = s.tools.indexOf(c.id) >= 0;
+      const strategies = [
+        ['key', 'Ticket key', 'The key appears in a field, like the branch name'],
+        ['chain', 'Follow a link', 'Start from something already linked, match a version or commit'],
+        ['explicit', 'Linked in the ticket', 'The ticket or a page links to it'],
+        ['agent', 'Agent suggests', 'The agent proposes links, you confirm each one']
+      ].concat(c.kind === 'Tracker' ? [['source', 'Ticket source', 'This tool holds the tickets']] : []);
+      add = {
+        title: on ? 'Configure ' + c.name : 'Add a tool', name: c.name, tool: a.tool, url: a.url, auth: a.auth,
+        toolOptions: CAT.map((x) => ({ id: x.id, name: x.name + (s.tools.indexOf(x.id) >= 0 ? ' (connected)' : '') })),
+        strategies: strategies.map(([k, name, desc]) => ({ name, desc, pick: () => this.setAdd({ how: k }), border: a.how === k ? '#2E4E78' : '#232A36', bg: a.how === k ? '#12203A' : '#0E121A', color: a.how === k ? '#B8D9FF' : '#E6EAF0' })),
+        isKey: a.how === 'key', isChain: a.how === 'chain', isOther: a.how !== 'key' && a.how !== 'chain',
+        otherText: { explicit: 'The app reads the links on the Jira ticket and the key in page labels. Nothing else to set.', agent: 'For tools with no stable key, like chat. The agent reads recent items, proposes the ones about this ticket, and each one waits for your confirm before it shows on the graph.', source: 'This tool holds the tickets and the board columns. Every other tool links to its tickets.' }[a.how] || '',
+        field: a.field, pattern: a.pattern, from: a.from, match: a.match,
+        fieldOptions: ['Branch name', 'Pull request title', 'Commit message', 'Page label', 'Release name'].map((v) => ({ v })),
+        fromOptions: ['GitHub · merge commit', 'GitHub · branch head', 'Jenkins · build version', 'Jenkins · deployed version', 'Kubernetes · running image'].map((v) => ({ v })),
+        mapping: a.mapping.map((m, i) => ({ event: m.event, col: String(m.col), onChange: (e) => { const mp = this.state.add.mapping.map((x, j) => (j === i ? { event: x.event, col: Number(e.target.value) } : x)); this.setAdd({ mapping: mp }); } })),
+        tested: a.tested, notTested: !a.tested, testLines: a.tested ? this.testLines(a, c) : [],
+        hasNote: !!a.note, note: a.note,
+        saveLabel: on ? 'Save' : 'Connect ' + c.name,
+        onTool: (e) => this.openAdd(e.target.value),
+        onUrl: (e) => this.setAdd({ url: e.target.value }),
+        onAuth: (e) => this.setAdd({ auth: e.target.value }),
+        onField: (e) => this.setAdd({ field: e.target.value }),
+        onPattern: (e) => this.setAdd({ pattern: e.target.value }),
+        onFrom: (e) => this.setAdd({ from: e.target.value }),
+        onMatch: (e) => this.setAdd({ match: e.target.value }),
+        test: () => this.setAdd({ tested: true }),
+        draft: () => this.setAdd({ how: c.how, field: c.field || a.field, from: c.from || a.from, match: c.match || a.match, mapping: this.mappingFor(c.kind), note: 'The agent read the ' + c.name + ' API and 20 recent items next to your linked tickets. It found the link by ' + this.howText(c) + ', and placed the events on your board. Test it, then connect.' }),
+        close: () => this.setState({ add: null }),
+        save: () => {
+          const id = a.tool;
+          this.setState((st) => ({ add: null, tools: st.tools.indexOf(id) >= 0 ? st.tools : st.tools.concat([id]), lights: Object.assign({}, st.lights, { [id]: 'ok' }), synced: Object.assign({}, st.synced, { [id]: 'just now' }) }));
+          this.showToast(on ? c.name + ' saved' : c.name + ' connected · it now shows on the graph and in refresh');
+        }
+      };
+    }
+    return {
+      isList, isPrList, isFocus, isTools, subGroups, tabs, toolCards, add, hasAdd: !!s.add,
+      colOptions: COLS.map((name, i) => ({ v: String(i), name })),
+      openTools: () => this.setState({ view: 'tools', menu: null, pop: null }),
+      openAdd: () => this.openAdd(null),
+      project: { name: project.name, src: TRK[project.src][0].toLowerCase(), srcBg: project.srcBg, srcColor: project.srcColor },
+      hasProj: s.projOpen, projRows, trackers, newProj,
+      openProjects: () => this.setState({ projOpen: true, menu: null }),
+      closeProjects: () => this.setState({ projOpen: false }),
+      aiTools: ['github', 'atlassian · jira, confluence', 'kubernetes', 'jenkins'].map((name) => ({ name })),
+      agentNote: s.agentPulse ? 'Claude Code is adding an action' : 'actions from Claude Code · last ' + s.agentLast,
+      agentNoteColor: s.agentPulse ? '#C9B8FF' : '#64707F',
+      agentPulseCls: s.agentPulse ? 'pulse' : '', agentPulseDot: s.agentPulse ? '#B59CFF' : '#4ADE80',
+      projects: projects.map((p, i) => ({ name: p.name, src: TRK[p.src][0].toLowerCase(), isDefault: i === s.defaultProject, mark: i === s.project ? '\u2713' : '', bg: i === s.project ? '#16203A' : 'transparent', srcBg: TRK[p.src][2], srcColor: TRK[p.src][3], pick: () => this.setState({ project: i, menu: null, view: 'list', tab: 'tickets' }) })),
+      menuProject: s.menu === 'project', menuTools: s.menu === 'tools', menuAi: s.menu === 'ai',
+      toggleProject: () => this.setState({ menu: s.menu === 'project' ? null : 'project' }),
+      toggleTools: () => this.setState({ menu: s.menu === 'tools' ? null : 'tools' }),
+      toggleAi: () => this.setState({ menu: s.menu === 'ai' ? null : 'ai' }),
+      ledTracker: this.ledOf(s.lights.tracker), toolLeds,
+      rows, hasRows: rows.length > 0, noRows: rows.length === 0, colNames: SHORT.map((x) => ({ short: x })),
+      emptyText: isDeck ? 'No tickets match these filters.' : 'No example tickets in ' + project.name + '. Switch back to Deck Builder.',
+      t: view, pop, hasPop: !!pd,
+      dimOp: s.busy ? '0.35' : '1', dimPe: s.busy ? 'none' : 'auto', dimFilter: s.busy ? 'saturate(0.2)' : 'none', dimCursor: s.busy ? 'progress' : 'auto',
+      spinCls: s.busy ? 'pulse' : '',
+      refreshLabel: s.busy ? 'Refreshing' : 'Refresh',
+      syncText: s.busy ? 'fetching ' + s.scope.length + ' source' + (s.scope.length > 1 ? 's' : '') + ' in parallel' : 'synced ' + s.lastSync,
+      syncColor: s.busy ? '#F5C978' : '#64707F',
+      toast: s.toast, hasToast: !!s.toast,
+      agentState: working ? 'working' : 'idle', agentDot: working ? '#B59CFF' : '#4A5568', agentCls: working ? 'pulse' : '',
+      input: s.input,
+      onInput: (e) => this.setState({ input: e.target.value }),
+      onKey: (e) => {
+        if (e.key !== 'Enter' || !this.state.input.trim()) return;
+        const cur = this.state.cur;
+        const text = this.state.input.trim();
+        this.setState({ input: '' });
+        this.say(cur, ['> ' + text]);
+        this.setTicket(cur, () => ({ agent: 'working' }));
+        this.later(1600, () => {
+          this.say(cur, ['  Read the brief and 3 recent actions (420 tokens).', '  Done. Nothing outward happens without your approval.']);
+          this.setTicket(cur, () => ({ agent: 'idle' }));
+        });
+      },
+      refresh: () => this.refresh(),
+      back: () => this.back(),
+      closePop: () => this.setState({ pop: null })
+    };
+  }
+}
+</script>
+</body>
+</html>
